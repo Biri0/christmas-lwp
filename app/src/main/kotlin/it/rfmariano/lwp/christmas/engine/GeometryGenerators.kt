@@ -4,6 +4,7 @@ import it.rfmariano.lwp.christmas.model.TreeStyle
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -453,7 +454,11 @@ object GeometryGenerators {
         val spacing = 0.18f
         val totalWidth = widths.sum() + spacing * (text.length - 1).coerceAtLeast(0)
         var cursorX = -totalWidth * 0.5f
-        val out = ArrayList<ParticleSpec>(text.length * 48)
+        val clampedDensity = density.coerceIn(0.15f, 3.0f)
+        val scaleWeight = sqrt(scale.coerceIn(0.25f, 1.4f))
+        val particlesPerGlyphUnit = 96f * scaleWeight * clampedDensity
+        val sizeFactor = 0.62f + 0.38f * scale.coerceIn(0.25f, 1.35f)
+        val out = ArrayList<ParticleSpec>((text.length * 160 * clampedDensity).toInt().coerceAtLeast(32))
 
         for (idx in text.indices) {
             val ch = text[idx]
@@ -461,29 +466,54 @@ object GeometryGenerators {
             val cx = cursorX + w * 0.5f
             val strokes = glyphStrokes(ch)
             for (stroke in strokes) {
-                for (s in 0 until stroke.size - 1) {
+                if (stroke.size < 2) continue
+                val segCount = stroke.size - 1
+                val cumDist = FloatArray(stroke.size)
+                var totalLen = 0f
+                for (s in 0 until segCount) {
                     val (ax, ay) = stroke[s]
                     val (bx, by) = stroke[s + 1]
-                    val segLen = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay))
-                    val steps = (segLen * 16f * density).toInt().coerceIn(2, 56)
-                    for (k in 0..steps) {
-                        val t = k.toFloat() / steps
-                        val px = cx + (ax + (bx - ax) * t - 0.5f) * w
-                        val py = (ay + (by - ay) * t - 0.5f) * 1.15f
-                        val jx = (rng.nextFloat() - 0.5f) * 0.045f
-                        val jy = (rng.nextFloat() - 0.5f) * 0.045f
-                        val jz = (rng.nextFloat() - 0.5f) * 0.06f
-                        out.add(
-                            ParticleSpec(
-                                x = centerX + (px + jx) * scale,
-                                y = centerY + (py + jy) * scale,
-                                z = centerZ + jz * scale,
-                                size = (0.052f + rng.nextFloat() * 0.058f) * scale.coerceIn(0.45f, 1.35f),
-                                phaseOffset = rng.nextFloat() * 6.283f,
-                                colorMix = (0.5f + py * 0.5f).coerceIn(0f, 1f),
-                            ),
-                        )
+                    val dx = (bx - ax) * w
+                    val dy = (by - ay) * 1.15f
+                    totalLen += sqrt(dx * dx + dy * dy)
+                    cumDist[s + 1] = totalLen
+                }
+                if (totalLen <= 1e-4f) continue
+
+                val first = stroke.first()
+                val last = stroke.last()
+                val isClosed = (first.first - last.first) * (first.first - last.first) +
+                    (first.second - last.second) * (first.second - last.second) < 1e-4f
+                val count = (totalLen * particlesPerGlyphUnit).roundToInt().coerceIn(2, 900)
+                val denom = (if (isClosed) count else (count - 1)).coerceAtLeast(1).toFloat()
+
+                var segIdx = 0
+                for (k in 0 until count) {
+                    val targetDist = (k / denom) * totalLen
+                    while (segIdx < segCount - 1 && cumDist[segIdx + 1] < targetDist) {
+                        segIdx++
                     }
+                    val segStart = cumDist[segIdx]
+                    val segLen = (cumDist[segIdx + 1] - segStart).coerceAtLeast(1e-5f)
+                    val t = ((targetDist - segStart) / segLen).coerceIn(0f, 1f)
+
+                    val (ax, ay) = stroke[segIdx]
+                    val (bx, by) = stroke[segIdx + 1]
+                    val px = cx + (ax + (bx - ax) * t - 0.5f) * w
+                    val py = (ay + (by - ay) * t - 0.5f) * 1.15f
+                    val jx = (rng.nextFloat() - 0.5f) * 0.055f
+                    val jy = (rng.nextFloat() - 0.5f) * 0.055f
+                    val jz = (rng.nextFloat() - 0.5f) * 0.08f
+                    out.add(
+                        ParticleSpec(
+                            x = centerX + (px + jx) * scale,
+                            y = centerY + (py + jy) * scale,
+                            z = centerZ + jz * scale,
+                            size = (0.055f + rng.nextFloat() * 0.068f) * sizeFactor,
+                            phaseOffset = rng.nextFloat() * 6.283f,
+                            colorMix = (0.5f + py * 0.5f).coerceIn(0f, 1f),
+                        ),
+                    )
                 }
             }
             cursorX += w + spacing

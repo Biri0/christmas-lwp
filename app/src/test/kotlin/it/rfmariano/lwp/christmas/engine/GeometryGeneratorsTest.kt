@@ -66,7 +66,44 @@ class GeometryGeneratorsTest {
         assertTrue(sparseHeart.size < denseHeart.size)
 
         val sparseText = GeometryGenerators.generateParticleString("25", scale = 1.0f, density = sparseSettings.effectiveParticleScale())
+        val defaultText = GeometryGenerators.generateParticleString("25", scale = 1.0f, density = defaultSettings.effectiveParticleScale())
         val denseText = GeometryGenerators.generateParticleString("25", scale = 1.0f, density = denseSettings.effectiveParticleScale())
-        assertTrue(sparseText.size < denseText.size)
+        assertTrue(sparseText.size < defaultText.size)
+        assertTrue(defaultText.size < denseText.size)
+    }
+
+    @Test
+    fun clockDigitsScaleProportionallyWithDensityLikeTree() {
+        val sparseScale = WallpaperSettings(detailLevel = DetailLevel.HIGH, particleDensity = 0.25f).effectiveParticleScale()
+        val defaultScale = WallpaperSettings(detailLevel = DetailLevel.HIGH, particleDensity = 1.0f).effectiveParticleScale()
+        val denseScale = WallpaperSettings(detailLevel = DetailLevel.HIGH, particleDensity = 2.0f).effectiveParticleScale()
+
+        val treeSparse = GeometryGenerators.generateTreeParticles(TreeStyle.CIRCULAR_SPIRAL, sparseScale).size
+        val treeDefault = GeometryGenerators.generateTreeParticles(TreeStyle.CIRCULAR_SPIRAL, defaultScale).size
+        val treeDense = GeometryGenerators.generateTreeParticles(TreeStyle.CIRCULAR_SPIRAL, denseScale).size
+
+        val treeLowRatio = treeSparse.toFloat() / treeDefault
+        val treeHighRatio = treeDense.toFloat() / treeDefault
+
+        // Curved digits and colons must scale linearly across the full density range without stalling
+        for (sample in listOf("00:00", "18:08", "10:58", "01/12/26", "23")) {
+            val sparse = GeometryGenerators.generateParticleString(sample, scale = 0.64f, density = sparseScale).size
+            val default = GeometryGenerators.generateParticleString(sample, scale = 0.64f, density = defaultScale).size
+            val dense = GeometryGenerators.generateParticleString(sample, scale = 0.64f, density = denseScale).size
+
+            assertTrue("Expected sparse < default for $sample ($sparse vs $default)", sparse < default)
+            assertTrue("Expected default < dense for $sample ($default vs $dense)", default < dense)
+
+            val lowRatio = sparse.toFloat() / default
+            val highRatio = dense.toFloat() / default
+            assertTrue(
+                "Low density ratio for $sample ($lowRatio) should match tree ($treeLowRatio)",
+                kotlin.math.abs(lowRatio - treeLowRatio) < 0.05f,
+            )
+            assertTrue(
+                "High density ratio for $sample ($highRatio) should match tree ($treeHighRatio)",
+                kotlin.math.abs(highRatio - treeHighRatio) < 0.05f,
+            )
+        }
     }
 }
