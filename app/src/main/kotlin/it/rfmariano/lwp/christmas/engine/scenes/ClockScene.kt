@@ -18,6 +18,8 @@ class ClockScene : SceneRenderer {
     private var lastShowDate: Boolean? = null
     private var cachedParticleScale: Float = -1f
     private var cachedSnowScale: Float = -1f
+    private var cachedHSpread: Float = -1f
+    private var cachedVSpread: Float = -1f
 
     private var timeBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var dateBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
@@ -37,16 +39,26 @@ class ClockScene : SceneRenderer {
     ) {
         val density = settings.effectiveParticleScale()
         val snowScale = density * settings.snowDensity.particleMultiplier
+        val hSpread = ctx.camera.horizontalSpreadFactor
+        val vSpread = ctx.camera.verticalSpreadFactor
+
         if (cachedParticleScale != density || lastShowDate != settings.showDateOnClock) {
             cachedParticleScale = density
             lastShowDate = settings.showDateOnClock
             lastTimeText = ""
             lastDateText = ""
         }
-        if (cachedSnowScale != snowScale) {
+
+        if (cachedSnowScale != snowScale || cachedHSpread != hSpread || cachedVSpread != vSpread) {
             cachedSnowScale = snowScale
+            cachedHSpread = hSpread
+            cachedVSpread = vSpread
             snowBatch = ParticleBatch.fromParticles(
-                GeometryGenerators.generateAmbientSnow((300 * snowScale).toInt()),
+                GeometryGenerators.generateAmbientSnow(
+                    count = (300 * snowScale * hSpread * vSpread).toInt(),
+                    spreadX = 5.6f * hSpread,
+                    baseY = -2.6f * vSpread,
+                ),
             )
         }
 
@@ -63,7 +75,7 @@ class ClockScene : SceneRenderer {
             timeSeconds = timeSeconds,
             motionEnabled = settings.clockCameraMotion,
             parallaxX = parallaxX,
-            distance = 5.2f,
+            distance = 5.5f,
             lookY = 0f,
         )
 
@@ -77,7 +89,7 @@ class ClockScene : SceneRenderer {
             timeBatch = ParticleBatch.fromParticles(
                 GeometryGenerators.generateParticleString(
                     text = timeText,
-                    scale = 0.72f,
+                    scale = 0.64f,
                     centerY = if (settings.showDateOnClock) 0.28f else 0.05f,
                     density = density,
                 ),
@@ -135,6 +147,7 @@ class ClockScene : SceneRenderer {
                 color = palette.secondary.lerp(RgbaColor(1f, 1f, 1f), 0.72f),
                 alpha = fadeAlpha * 0.64f,
                 sizeScale = quality,
+                fallHeight = 5.6f * vSpread,
             )
         }
     }

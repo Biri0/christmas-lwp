@@ -36,6 +36,12 @@ class ChristmasWallpaperService : WallpaperService() {
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
+            val frame = holder.surfaceFrame
+            if (frame != null && frame.width() > 0 && frame.height() > 0) {
+                surfaceWidth = frame.width()
+                surfaceHeight = frame.height()
+                sizeDirty = true
+            }
             stopRenderThread()
             renderThread = RenderThread(holder).also { it.start() }
         }

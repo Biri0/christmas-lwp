@@ -203,28 +203,41 @@ object GeometryGenerators {
         return out
     }
 
-    fun generateAmbientSnow(count: Int): List<ParticleSpec> {
+    fun generateAmbientSnow(
+        count: Int,
+        spreadX: Float = 5.6f,
+        baseY: Float = -1.45f,
+        spreadZ: Float = 5.6f,
+    ): List<ParticleSpec> {
         val rng = Random(101010)
         val safeCount = count.coerceIn(0, 5000)
         return List(safeCount) {
             ParticleSpec(
-                x = (rng.nextFloat() - 0.5f) * 5.6f,
-                y = -1.45f,
-                z = (rng.nextFloat() - 0.5f) * 5.6f,
+                x = (rng.nextFloat() - 0.5f) * spreadX,
+                y = baseY,
+                z = (rng.nextFloat() - 0.5f) * spreadZ,
                 size = 0.032f + rng.nextFloat() * 0.046f,
                 phaseOffset = rng.nextFloat() * 6.283f,
-                colorMix = rng.nextFloat() * 6.4f, // used as fall offset p2
+                colorMix = rng.nextFloat(), // normalized [0, 1) fall cycle offset p2
             )
         }
     }
 
-    fun generateSuperSnowLayer(count: Int, minSize: Float, maxSize: Float, spread: Float, seed: Int): List<ParticleSpec> {
+    fun generateSuperSnowLayer(
+        count: Int,
+        minSize: Float,
+        maxSize: Float,
+        spread: Float,
+        seed: Int,
+        spreadX: Float = spread,
+        spreadY: Float = 2.0f,
+    ): List<ParticleSpec> {
         val rng = Random(seed)
         val safeCount = count.coerceIn(0, 6000)
         return List(safeCount) {
             ParticleSpec(
-                x = (rng.nextFloat() - 0.5f) * spread,
-                y = (rng.nextFloat() - 0.5f) * 2.0f,
+                x = (rng.nextFloat() - 0.5f) * spreadX,
+                y = (rng.nextFloat() - 0.5f) * spreadY,
                 z = (rng.nextFloat() - 0.5f) * spread,
                 size = minSize + rng.nextFloat() * (maxSize - minSize),
                 phaseOffset = rng.nextFloat() * 6.283f,

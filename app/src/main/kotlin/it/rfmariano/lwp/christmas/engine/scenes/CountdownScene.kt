@@ -11,6 +11,7 @@ import it.rfmariano.lwp.christmas.model.ResolvedScenePalette
 import it.rfmariano.lwp.christmas.model.RgbaColor
 import it.rfmariano.lwp.christmas.model.WallpaperSettings
 import kotlin.math.PI
+import kotlin.math.max
 import kotlin.math.sin
 
 class CountdownScene : SceneRenderer {
@@ -18,6 +19,8 @@ class CountdownScene : SceneRenderer {
     private var lastHmsStr: String = ""
     private var cachedParticleScale: Float = -1f
     private var cachedSnowScale: Float = -1f
+    private var cachedHSpread: Float = -1f
+    private var cachedVSpread: Float = -1f
 
     private var daysBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var hmsBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
@@ -30,9 +33,12 @@ class CountdownScene : SceneRenderer {
     private val modelMatrix = FloatArray(16)
     private val mvp = FloatArray(16)
 
-    private fun ensureGeometry(settings: WallpaperSettings) {
+    private fun ensureGeometry(ctx: RenderContext, settings: WallpaperSettings) {
         val particleScale = settings.effectiveParticleScale()
         val snowScale = particleScale * settings.snowDensity.particleMultiplier
+        val hSpread = ctx.camera.horizontalSpreadFactor
+        val vSpread = ctx.camera.verticalSpreadFactor
+
         if (cachedParticleScale != particleScale) {
             cachedParticleScale = particleScale
             lastDaysStr = ""
@@ -41,10 +47,17 @@ class CountdownScene : SceneRenderer {
                 GeometryGenerators.generateTrailParticles((180 * particleScale).toInt()),
             )
         }
-        if (cachedSnowScale != snowScale) {
+
+        if (cachedSnowScale != snowScale || cachedHSpread != hSpread || cachedVSpread != vSpread) {
             cachedSnowScale = snowScale
+            cachedHSpread = hSpread
+            cachedVSpread = vSpread
             snowBatch = ParticleBatch.fromParticles(
-                GeometryGenerators.generateAmbientSnow((320 * snowScale).toInt()),
+                GeometryGenerators.generateAmbientSnow(
+                    count = (320 * snowScale * hSpread * vSpread).toInt(),
+                    spreadX = 5.6f * hSpread,
+                    baseY = -2.6f * vSpread,
+                ),
             )
         }
     }
@@ -57,7 +70,7 @@ class CountdownScene : SceneRenderer {
         parallaxX: Float,
         fadeAlpha: Float,
     ) {
-        ensureGeometry(settings)
+        ensureGeometry(ctx, settings)
 
         ctx.drawSpotlightBackdrop(
             settings = settings,
@@ -72,7 +85,7 @@ class CountdownScene : SceneRenderer {
             timeSeconds = timeSeconds,
             motionEnabled = settings.countdownCameraMotion,
             parallaxX = parallaxX,
-            distance = 5.4f,
+            distance = 5.6f,
             lookY = 0f,
         )
 
@@ -131,7 +144,7 @@ class CountdownScene : SceneRenderer {
             centerX = 0f,
             centerY = yOff + 1.24f * zoom,
             centerZ = 0f,
-            widthWorld = 2.85f * zoom,
+            widthWorld = 2.58f * zoom,
             color = palette.secondary.lerp(RgbaColor(1f, 0.97f, 0.90f), 0.72f),
             alpha = fadeAlpha * 0.96f,
         )
@@ -194,6 +207,7 @@ class CountdownScene : SceneRenderer {
                 color = palette.secondary.lerp(RgbaColor(1f, 1f, 1f), 0.7f),
                 alpha = fadeAlpha * 0.65f,
                 sizeScale = quality,
+                fallHeight = 5.6f * ctx.camera.verticalSpreadFactor,
             )
         }
     }
@@ -212,9 +226,11 @@ class CountdownScene : SceneRenderer {
         val u = localT / 0.68f
         val envAlpha = sin(u * PI.toFloat()).coerceIn(0f, 1f) * fadeAlpha
 
-        val xPos = -3.4f + u * 6.8f
+        val halfSpan = max(3.4f, ctx.camera.visibleHalfWidthAt(5.95f) + 1.1f)
+        val xPos = -halfSpan + u * (halfSpan * 2f)
         val yPos = 1.72f + sin(u * PI.toFloat()) * 0.52f
         val tiltDeg = (0.5f - u) * 16f
+        val sizeComp = ctx.camera.particleSizeCompensation
 
         // Shimmering stardust trail behind the sleigh
         ctx.enableAdditiveBlending()
@@ -242,7 +258,7 @@ class CountdownScene : SceneRenderer {
             envAlpha * 0.5f,
         )
         GLES20.glUniform1f(trailProg.uniform("uAspectInv"), ctx.camera.aspectInv)
-        GLES20.glUniform1f(trailProg.uniform("uSizeScale"), quality * 0.95f)
+        GLES20.glUniform1f(trailProg.uniform("uSizeScale"), quality * 0.95f * sizeComp)
         trailBatch.draw(trailProg, mixExtraAttrName = null)
 
         // Animated morphing reindeer + sleigh silhouette
@@ -276,7 +292,7 @@ class CountdownScene : SceneRenderer {
             envAlpha,
         )
         GLES20.glUniform1f(rProg.uniform("uAspectInv"), ctx.camera.aspectInv)
-        GLES20.glUniform1f(rProg.uniform("uSizeScale"), quality * 0.9f)
+        GLES20.glUniform1f(rProg.uniform("uSizeScale"), quality * 0.9f * sizeComp)
         santaBatch.draw(
             program = rProg,
             posAttrName = "aPosPair",

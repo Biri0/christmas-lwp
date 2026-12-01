@@ -69,6 +69,7 @@ class RenderContext(
                 GLES20.glUniform4f(prog.uniform("uBgColor"), bg.r, bg.g, bg.b, 1f)
                 GLES20.glUniform2f(prog.uniform("uLightPos"), lightX, lightY)
                 GLES20.glUniform1f(prog.uniform("uBrightness"), brightness)
+                GLES20.glUniform1f(prog.uniform("uAspect"), camera.aspectRatio)
                 GLES20.glUniform1f(prog.uniform("uPhase"), timeSeconds)
                 fullScreenQuad.draw(prog)
             }
@@ -83,6 +84,7 @@ class RenderContext(
                     prog.uniform("uSoftGlow"),
                     if (settings.spotlightType == SpotlightType.SOFT_UNDERWATER_GLOW) 1f else 0f,
                 )
+                GLES20.glUniform1f(prog.uniform("uAspect"), camera.aspectRatio)
                 GLES20.glUniform1f(prog.uniform("uPhase"), timeSeconds)
                 fullScreenQuad.draw(prog)
             }
@@ -127,7 +129,7 @@ class RenderContext(
             GLES20.glUniform4f(prog.uniform("uColor2"), color2.r * alpha, color2.g * alpha, color2.b * alpha, alpha)
         }
         GLES20.glUniform1f(prog.uniform("uAspectInv"), camera.aspectInv)
-        GLES20.glUniform1f(prog.uniform("uSizeScale"), sizeScale)
+        GLES20.glUniform1f(prog.uniform("uSizeScale"), sizeScale * camera.particleSizeCompensation)
         batch.draw(prog)
     }
 
@@ -149,7 +151,7 @@ class RenderContext(
         GLES20.glUniformMatrix4fv(prog.uniform("uMvp"), 1, false, mvp, 0)
         GLES20.glUniform4f(prog.uniform("uColor"), color.r * alpha, color.g * alpha, color.b * alpha, alpha)
         GLES20.glUniform1f(prog.uniform("uAspectInv"), camera.aspectInv)
-        GLES20.glUniform1f(prog.uniform("uSizeScale"), sizeScale)
+        GLES20.glUniform1f(prog.uniform("uSizeScale"), sizeScale * camera.particleSizeCompensation)
         batch.draw(prog, mixExtraAttrName = null)
     }
 
@@ -160,6 +162,7 @@ class RenderContext(
         color: RgbaColor,
         alpha: Float,
         sizeScale: Float = 1f,
+        fallHeight: Float = 5.2f * camera.verticalSpreadFactor,
     ) {
         if (batch.isEmpty || alpha <= 0.005f) return
         enableAdditiveBlending()
@@ -172,7 +175,8 @@ class RenderContext(
         GLES20.glUniform1f(prog.uniform("uPhase"), phase)
         GLES20.glUniform4f(prog.uniform("uColor"), color.r * alpha, color.g * alpha, color.b * alpha, alpha)
         GLES20.glUniform1f(prog.uniform("uAspectInv"), camera.aspectInv)
-        GLES20.glUniform1f(prog.uniform("uSizeScale"), sizeScale)
+        GLES20.glUniform1f(prog.uniform("uSizeScale"), sizeScale * camera.particleSizeCompensation)
+        GLES20.glUniform1f(prog.uniform("uFallHeight"), fallHeight)
         batch.draw(prog)
     }
 

@@ -13,15 +13,21 @@ import kotlin.math.sin
 
 class SnowScene : SceneRenderer {
     private var cachedSnowScale: Float = -1f
+    private var cachedHSpread: Float = -1f
+    private var cachedVSpread: Float = -1f
 
     private var farFlakes: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var midFlakes: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var bokehFlakes: ParticleBatch = ParticleBatch.fromParticles(emptyList())
 
-    private fun ensureGeometry(settings: WallpaperSettings) {
+    private fun ensureGeometry(ctx: RenderContext, settings: WallpaperSettings) {
         val mult = settings.snowDensity.particleMultiplier * settings.effectiveParticleScale()
-        if (cachedSnowScale == mult) return
+        val hSpread = ctx.camera.horizontalSpreadFactor
+        val vSpread = ctx.camera.verticalSpreadFactor
+        if (cachedSnowScale == mult && cachedHSpread == hSpread && cachedVSpread == vSpread) return
         cachedSnowScale = mult
+        cachedHSpread = hSpread
+        cachedVSpread = vSpread
 
         if (mult <= 0f) {
             farFlakes = ParticleBatch.fromParticles(emptyList())
@@ -30,31 +36,38 @@ class SnowScene : SceneRenderer {
             return
         }
 
+        val areaMult = hSpread * vSpread
         farFlakes = ParticleBatch.fromParticles(
             GeometryGenerators.generateSuperSnowLayer(
-                count = (720 * mult).toInt().coerceIn(40, 4200),
+                count = (720 * mult * areaMult).toInt().coerceIn(40, 4200),
                 minSize = 0.018f,
                 maxSize = 0.040f,
                 spread = 7.5f,
                 seed = 3001,
+                spreadX = 7.5f * hSpread,
+                spreadY = 2.0f * vSpread,
             ),
         )
         midFlakes = ParticleBatch.fromParticles(
             GeometryGenerators.generateSuperSnowLayer(
-                count = (340 * mult).toInt().coerceIn(20, 2200),
+                count = (340 * mult * areaMult).toInt().coerceIn(20, 2200),
                 minSize = 0.045f,
                 maxSize = 0.095f,
                 spread = 5.4f,
                 seed = 3002,
+                spreadX = 5.4f * hSpread,
+                spreadY = 2.0f * vSpread,
             ),
         )
         bokehFlakes = ParticleBatch.fromParticles(
             GeometryGenerators.generateSuperSnowLayer(
-                count = (36 * mult).toInt().coerceIn(4, 240),
+                count = (36 * mult * areaMult).toInt().coerceIn(4, 240),
                 minSize = 0.16f,
                 maxSize = 0.34f,
                 spread = 3.6f,
                 seed = 3003,
+                spreadX = 3.6f * hSpread,
+                spreadY = 2.0f * vSpread,
             ),
         )
     }
@@ -67,7 +80,7 @@ class SnowScene : SceneRenderer {
         parallaxX: Float,
         fadeAlpha: Float,
     ) {
-        ensureGeometry(settings)
+        ensureGeometry(ctx, settings)
 
         // Custom sky gradient backdrop (Day / Night / Black / White)
         ctx.drawSkyBackdrop(settings.skyColor, fadeAlpha)
@@ -87,6 +100,7 @@ class SnowScene : SceneRenderer {
             GLES20.glUniform2f(prog.uniform("uLightPos"), 0.5f + sin(timeSeconds * 0.15f) * 0.12f, 0.96f)
             GLES20.glUniform1f(prog.uniform("uBrightness"), 0.55f * fadeAlpha)
             GLES20.glUniform1f(prog.uniform("uSoftGlow"), 0f)
+            GLES20.glUniform1f(prog.uniform("uAspect"), ctx.camera.aspectRatio)
             GLES20.glUniform1f(prog.uniform("uPhase"), timeSeconds)
             ctx.fullScreenQuad.draw(prog)
         }
@@ -139,7 +153,7 @@ class SnowScene : SceneRenderer {
         GLES20.glUniform1f(prog.uniform("uFlutter"), flutter)
         GLES20.glUniform4f(prog.uniform("uColor"), color.r * alpha, color.g * alpha, color.b * alpha, alpha)
         GLES20.glUniform1f(prog.uniform("uAspectInv"), ctx.camera.aspectInv)
-        GLES20.glUniform1f(prog.uniform("uSizeScale"), sizeScale)
+        GLES20.glUniform1f(prog.uniform("uSizeScale"), sizeScale * ctx.camera.particleSizeCompensation)
         batch.draw(prog)
     }
 }

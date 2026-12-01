@@ -2,26 +2,57 @@ package it.rfmariano.lwp.christmas.engine
 
 import android.opengl.Matrix
 import it.rfmariano.lwp.christmas.model.TreeCameraMode
+import kotlin.math.atan
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.tan
+
+data class ViewportProjectionMetrics(
+    val aspectRatio: Float,
+    val aspectInv: Float,
+    val effectiveFovYDeg: Float,
+    val tanHalfFovY: Float,
+    val particleSizeCompensation: Float,
+    val horizontalSpreadFactor: Float,
+    val verticalSpreadFactor: Float,
+)
 
 class CameraController {
     val projectionMatrix = FloatArray(16)
     val viewMatrix = FloatArray(16)
     val mvpMatrix = FloatArray(16)
 
-    var aspectRatio: Float = 0.56f
+    var aspectRatio: Float = REFERENCE_PORTRAIT_ASPECT
         private set
-    var aspectInv: Float = 1.78f
+    var aspectInv: Float = 1f / REFERENCE_PORTRAIT_ASPECT
+        private set
+    var effectiveFovYDeg: Float = BASE_FOV_Y_DEG
+        private set
+    var particleSizeCompensation: Float = 1f
+        private set
+    var horizontalSpreadFactor: Float = 1f
+        private set
+    var verticalSpreadFactor: Float = 1f
         private set
 
+    private var tanHalfFovY: Float = tan(Math.toRadians(BASE_FOV_Y_DEG * 0.5)).toFloat()
+
     fun setViewport(width: Int, height: Int) {
-        val safeW = width.coerceAtLeast(1)
-        val safeH = height.coerceAtLeast(1)
-        aspectRatio = safeW.toFloat() / safeH.toFloat()
-        aspectInv = safeH.toFloat() / safeW.toFloat()
-        Matrix.perspectiveM(projectionMatrix, 0, 50f, aspectRatio, 0.1f, 40f)
+        val metrics = computeProjectionMetrics(width, height)
+        aspectRatio = metrics.aspectRatio
+        aspectInv = metrics.aspectInv
+        effectiveFovYDeg = metrics.effectiveFovYDeg
+        tanHalfFovY = metrics.tanHalfFovY
+        particleSizeCompensation = metrics.particleSizeCompensation
+        horizontalSpreadFactor = metrics.horizontalSpreadFactor
+        verticalSpreadFactor = metrics.verticalSpreadFactor
+        Matrix.perspectiveM(projectionMatrix, 0, effectiveFovYDeg, aspectRatio, 0.1f, 40f)
     }
+
+    fun visibleHalfHeightAt(distance: Float): Float = distance * tanHalfFovY
+
+    fun visibleHalfWidthAt(distance: Float): Float = distance * tanHalfFovY * aspectRatio
 
     fun applyTreeCamera(
         modes: List<TreeCameraMode>,
@@ -67,7 +98,7 @@ class CameraController {
             }
             TreeCameraMode.CIRCLING_BELOW -> {
                 val angle = timeSeconds * 0.30f + parallaxAngle
-                val dist = 4.6f
+                val dist = 4.85f
                 eyeX = sin(angle) * dist
                 eyeZ = cos(angle) * dist
                 eyeY = -1.15f + sin(localT * 3.14159f) * 0.25f
@@ -121,5 +152,55 @@ class CameraController {
 
     fun computeModelMvp(modelMatrix: FloatArray, outMvp: FloatArray) {
         Matrix.multiplyMM(outMvp, 0, mvpMatrix, 0, modelMatrix, 0)
+    }
+
+    companion object {
+        const val REFERENCE_PORTRAIT_ASPECT = 9f / 16f
+        const val BASE_FOV_Y_DEG = 50f
+        const val MAX_FOV_Y_DEG = 85f
+
+        /**
+         * Computes aspect-adaptive perspective metrics:
+         * - On tall/narrow phones (< 9:16, e.g., 19.5:9, 20:9, 21:9, 23:9 cover screens), widens
+         *   vertical FOV to preserve the 9:16 horizontal framing so scenes never clip horizontally,
+         *   and scales billboard particles proportionally to keep exact world-relative sizing.
+         * - On wider screens (>= 9:16, e.g., 9:16, foldables, tablets, landscape), keeps the 50°
+         *   vertical FOV fixed so vertical framing never clips and expands horizontal spread cleanly.
+         */
+        fun computeProjectionMetrics(width: Int, height: Int): ViewportProjectionMetrics {
+            val safeW = width.coerceAtLeast(1)
+            val safeH = height.coerceAtLeast(1)
+            val aspectRatio = safeW.toFloat() / safeH.toFloat()
+            val aspectInv = safeH.toFloat() / safeW.toFloat()
+
+            val baseTanHalfFov = tan(Math.toRadians(BASE_FOV_Y_DEG * 0.5)).toFloat()
+            val maxTanHalfFov = tan(Math.toRadians(MAX_FOV_Y_DEG * 0.5)).toFloat()
+
+            val tanHalfFovY = if (aspectRatio < REFERENCE_PORTRAIT_ASPECT) {
+                (baseTanHalfFov * (REFERENCE_PORTRAIT_ASPECT / aspectRatio)).coerceAtMost(maxTanHalfFov)
+            } else {
+                baseTanHalfFov
+            }
+
+            val effectiveFovYDeg = Math.toDegrees(2.0 * atan(tanHalfFovY.toDouble())).toFloat()
+            val particleSizeCompensation = baseTanHalfFov / tanHalfFovY
+
+            val rawHSpread = (aspectRatio / REFERENCE_PORTRAIT_ASPECT).coerceIn(1f, 2.5f)
+            val rawVSpread = (tanHalfFovY / baseTanHalfFov).coerceIn(1f, 1.8f)
+
+            // Quantize spread factors to 0.25 steps to prevent frequent buffer rebuilds on tiny layout shifts
+            val horizontalSpreadFactor = (rawHSpread * 4f).roundToInt() / 4f
+            val verticalSpreadFactor = (rawVSpread * 4f).roundToInt() / 4f
+
+            return ViewportProjectionMetrics(
+                aspectRatio = aspectRatio,
+                aspectInv = aspectInv,
+                effectiveFovYDeg = effectiveFovYDeg,
+                tanHalfFovY = tanHalfFovY,
+                particleSizeCompensation = particleSizeCompensation,
+                horizontalSpreadFactor = horizontalSpreadFactor,
+                verticalSpreadFactor = verticalSpreadFactor,
+            )
+        }
     }
 }

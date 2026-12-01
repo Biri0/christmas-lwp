@@ -75,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,8 +124,11 @@ fun SettingsScreen(
     var showCustomCountdownDialog by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
 
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val expandedPreviewHeight = (screenHeightDp * 0.28f).dp.coerceIn(120.dp, 240.dp)
+    val collapsedPreviewHeight = (screenHeightDp * 0.14f).dp.coerceIn(72.dp, 96.dp)
     val previewHeight by animateDpAsState(
-        targetValue = if (previewExpanded) 210.dp else 96.dp,
+        targetValue = if (previewExpanded) expandedPreviewHeight else collapsedPreviewHeight,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "previewHeight",
     )

@@ -21,6 +21,8 @@ class SkyLanternsScene(
     private val flameGlowBatch: ParticleBatch
     private var embersBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var cachedParticleScale: Float = -1f
+    private var cachedHSpread: Float = -1f
+    private var cachedVSpread: Float = -1f
 
     private val modelMatrix = FloatArray(16)
     private val mvp = FloatArray(16)
@@ -64,10 +66,18 @@ class SkyLanternsScene(
         fadeAlpha: Float,
     ) {
         val particleScale = settings.effectiveParticleScale()
-        if (cachedParticleScale != particleScale) {
+        val hSpread = ctx.camera.horizontalSpreadFactor
+        val vSpread = ctx.camera.verticalSpreadFactor
+        if (cachedParticleScale != particleScale || cachedHSpread != hSpread || cachedVSpread != vSpread) {
             cachedParticleScale = particleScale
+            cachedHSpread = hSpread
+            cachedVSpread = vSpread
             embersBatch = ParticleBatch.fromParticles(
-                GeometryGenerators.generateAmbientSnow((220 * particleScale).toInt()),
+                GeometryGenerators.generateAmbientSnow(
+                    count = (220 * particleScale * hSpread * vSpread).toInt(),
+                    spreadX = 5.6f * hSpread,
+                    baseY = -2.6f * vSpread,
+                ),
             )
         }
 
@@ -91,7 +101,7 @@ class SkyLanternsScene(
             timeSeconds = timeSeconds,
             motionEnabled = true,
             parallaxX = parallaxX,
-            distance = 5.4f,
+            distance = 5.7f,
             lookY = 0.15f,
         )
 
@@ -167,6 +177,7 @@ class SkyLanternsScene(
             color = RgbaColor(1.0f, 0.75f, 0.35f),
             alpha = fadeAlpha * 0.60f,
             sizeScale = settings.renderQuality.sizeBoost * 0.85f,
+            fallHeight = 5.6f * vSpread,
         )
     }
 }

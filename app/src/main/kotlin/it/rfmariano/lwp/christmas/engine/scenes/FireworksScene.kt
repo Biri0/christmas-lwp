@@ -15,7 +15,10 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 class FireworksScene : SceneRenderer {
-    private var cachedParticleScale: Float = -1f
+    private var cachedShellScale: Float = -1f
+    private var cachedStarScale: Float = -1f
+    private var cachedHSpread: Float = -1f
+    private var cachedVSpread: Float = -1f
     private var shellBatches: List<ParticleBatch> = emptyList()
     private var starfieldBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
 
@@ -41,20 +44,31 @@ class FireworksScene : SceneRenderer {
         ShellConfig(3.3f, 4.5f, -0.10f, 0.52f, -1.7f, 1.55f, 0.72f), // Violet
     )
 
-    private fun ensureGeometry(particleScale: Float) {
-        if (cachedParticleScale == particleScale) return
-        cachedParticleScale = particleScale
+    private fun ensureShellGeometry(particleScale: Float) {
+        if (cachedShellScale == particleScale) return
+        cachedShellScale = particleScale
         val sparks = (110 * particleScale).toInt().coerceIn(28, 420)
         shellBatches = List(shells.size) { idx ->
             ParticleBatch.fromParticles(GeometryGenerators.generateFireworkShell(sparks, seed = 6000 + idx * 97))
         }
+    }
+
+    private fun ensureStarfieldGeometry(ctx: RenderContext, particleScale: Float) {
+        val hSpread = ctx.camera.horizontalSpreadFactor
+        val vSpread = ctx.camera.verticalSpreadFactor
+        if (cachedStarScale == particleScale && cachedHSpread == hSpread && cachedVSpread == vSpread) return
+        cachedStarScale = particleScale
+        cachedHSpread = hSpread
+        cachedVSpread = vSpread
         starfieldBatch = ParticleBatch.fromParticles(
             GeometryGenerators.generateSuperSnowLayer(
-                count = (220 * particleScale).toInt().coerceIn(40, 1200),
+                count = (220 * particleScale * hSpread * vSpread).toInt().coerceIn(40, 1200),
                 minSize = 0.022f,
                 maxSize = 0.075f,
                 spread = 7.5f,
                 seed = 6999,
+                spreadX = 7.5f * hSpread,
+                spreadY = 2.6f * vSpread,
             ),
         )
     }
@@ -68,7 +82,8 @@ class FireworksScene : SceneRenderer {
         fadeAlpha: Float,
     ) {
         val particleScale = settings.effectiveParticleScale()
-        ensureGeometry(particleScale)
+        ensureShellGeometry(particleScale)
+        ensureStarfieldGeometry(ctx, particleScale)
         ctx.drawSkyBackdrop(SkyColor.NIGHT, fadeAlpha)
 
         ctx.camera.applySwayCamera(
@@ -113,7 +128,7 @@ class FireworksScene : SceneRenderer {
         scaleMult: Float = 1f,
         maxShells: Int = shells.size,
     ) {
-        ensureGeometry(particleScale)
+        ensureShellGeometry(particleScale)
         ctx.enableAdditiveBlending()
         val prog = ctx.shaders.fireworks
         prog.use()
@@ -122,6 +137,8 @@ class FireworksScene : SceneRenderer {
         GLES20.glUniform1i(prog.uniform("uSampler"), 0)
         GLES20.glUniform1f(prog.uniform("uAspectInv"), ctx.camera.aspectInv)
 
+        val xSpread = (ctx.camera.aspectRatio / 0.75f).coerceIn(1f, 1.8f)
+        val sizeComp = ctx.camera.particleSizeCompensation
         val count = maxShells.coerceAtMost(shells.size)
         for (i in 0 until count) {
             val cfg = shells[i]
@@ -139,10 +156,10 @@ class FireworksScene : SceneRenderer {
                 else -> 1f
             } * alpha
 
-            val driftX = sin(cycleIdx * 2.13f + i) * 0.55f
+            val driftX = sin(cycleIdx * 2.13f + i) * 0.55f * xSpread
             val driftY = sin(cycleIdx * 1.47f + i * 1.7f) * 0.32f
             Matrix.setIdentityM(modelMatrix, 0)
-            Matrix.translateM(modelMatrix, 0, cfg.baseX + driftX, cfg.baseY + yBias + driftY, cfg.baseZ)
+            Matrix.translateM(modelMatrix, 0, cfg.baseX * xSpread + driftX, cfg.baseY + yBias + driftY, cfg.baseZ)
             ctx.camera.computeModelMvp(modelMatrix, mvp)
 
             val hue = (cfg.hue + cycleIdx * 0.19f) % 1f
@@ -152,7 +169,7 @@ class FireworksScene : SceneRenderer {
             GLES20.glUniform1f(prog.uniform("uPhase"), timeSeconds + i * 1.7f)
             GLES20.glUniform1f(prog.uniform("uRadius"), radius)
             GLES20.glUniform1f(prog.uniform("uDroop"), droop)
-            GLES20.glUniform1f(prog.uniform("uParticleSize"), (1.15f - life * 0.35f) * quality * scaleMult)
+            GLES20.glUniform1f(prog.uniform("uParticleSize"), (1.15f - life * 0.35f) * quality * scaleMult * sizeComp)
             GLES20.glUniform4f(
                 prog.uniform("uColor"),
                 burstCol.r * fade * 1.35f,

@@ -13,6 +13,8 @@ import kotlin.math.sin
 class ValentineScene : SceneRenderer {
     private var cachedParticleScale: Float = -1f
     private var cachedSnowScale: Float = -1f
+    private var cachedHSpread: Float = -1f
+    private var cachedVSpread: Float = -1f
     private var heartBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var snowBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
 
@@ -29,16 +31,26 @@ class ValentineScene : SceneRenderer {
     ) {
         val particleScale = settings.effectiveParticleScale()
         val snowScale = particleScale * settings.snowDensity.particleMultiplier
+        val hSpread = ctx.camera.horizontalSpreadFactor
+        val vSpread = ctx.camera.verticalSpreadFactor
+
         if (cachedParticleScale != particleScale) {
             cachedParticleScale = particleScale
             heartBatch = ParticleBatch.fromParticles(
                 GeometryGenerators.generateValentineHeart(particleScale),
             )
         }
-        if (cachedSnowScale != snowScale) {
+
+        if (cachedSnowScale != snowScale || cachedHSpread != hSpread || cachedVSpread != vSpread) {
             cachedSnowScale = snowScale
+            cachedHSpread = hSpread
+            cachedVSpread = vSpread
             snowBatch = ParticleBatch.fromParticles(
-                GeometryGenerators.generateAmbientSnow((280 * snowScale).toInt()),
+                GeometryGenerators.generateAmbientSnow(
+                    count = (280 * snowScale * hSpread * vSpread).toInt(),
+                    spreadX = 5.6f * hSpread,
+                    baseY = -2.6f * vSpread,
+                ),
             )
         }
 
@@ -66,7 +78,7 @@ class ValentineScene : SceneRenderer {
             timeSeconds = timeSeconds,
             motionEnabled = true,
             parallaxX = parallaxX,
-            distance = 4.9f,
+            distance = 5.35f,
             lookY = 0.08f,
         )
 
@@ -96,6 +108,7 @@ class ValentineScene : SceneRenderer {
                 color = heartPalette.secondary.lerp(RgbaColor(1f, 0.92f, 0.98f), 0.65f),
                 alpha = fadeAlpha * 0.65f,
                 sizeScale = settings.renderQuality.sizeBoost,
+                fallHeight = 5.6f * vSpread,
             )
         }
     }

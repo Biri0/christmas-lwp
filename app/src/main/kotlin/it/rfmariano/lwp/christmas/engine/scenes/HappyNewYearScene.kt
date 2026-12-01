@@ -16,6 +16,8 @@ class HappyNewYearScene(
     private var cachedYear: Int = -1
     private var cachedParticleScale: Float = -1f
     private var cachedSnowScale: Float = -1f
+    private var cachedHSpread: Float = -1f
+    private var cachedVSpread: Float = -1f
     private var yearBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var snowBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
 
@@ -30,22 +32,32 @@ class HappyNewYearScene(
         val displayYear = CountdownCalculator.happyNewYearDisplayYear()
         val particleScale = settings.effectiveParticleScale()
         val snowScale = particleScale * settings.snowDensity.particleMultiplier
+        val hSpread = ctx.camera.horizontalSpreadFactor
+        val vSpread = ctx.camera.verticalSpreadFactor
+
         if (displayYear != cachedYear || particleScale != cachedParticleScale) {
             cachedYear = displayYear
             cachedParticleScale = particleScale
             yearBatch = ParticleBatch.fromParticles(
                 GeometryGenerators.generateParticleString(
                     text = displayYear.toString(),
-                    scale = 0.78f,
+                    scale = 0.70f,
                     centerY = -0.35f,
                     density = particleScale,
                 ),
             )
         }
-        if (snowScale != cachedSnowScale) {
+
+        if (snowScale != cachedSnowScale || hSpread != cachedHSpread || vSpread != cachedVSpread) {
             cachedSnowScale = snowScale
+            cachedHSpread = hSpread
+            cachedVSpread = vSpread
             snowBatch = ParticleBatch.fromParticles(
-                GeometryGenerators.generateAmbientSnow((280 * snowScale).toInt()),
+                GeometryGenerators.generateAmbientSnow(
+                    count = (280 * snowScale * hSpread * vSpread).toInt(),
+                    spreadX = 5.6f * hSpread,
+                    baseY = -2.6f * vSpread,
+                ),
             )
         }
 
@@ -62,7 +74,7 @@ class HappyNewYearScene(
             timeSeconds = timeSeconds,
             motionEnabled = true,
             parallaxX = parallaxX,
-            distance = 5.4f,
+            distance = 5.6f,
             lookY = 0.05f,
         )
 
@@ -85,7 +97,7 @@ class HappyNewYearScene(
             centerX = 0f,
             centerY = 0.38f,
             centerZ = 0.2f,
-            widthWorld = 2.75f,
+            widthWorld = 2.52f,
             color = palette.secondary.lerp(RgbaColor(1f, 0.96f, 0.98f), 0.75f),
             alpha = fadeAlpha * 0.96f,
         )
@@ -111,6 +123,7 @@ class HappyNewYearScene(
                 color = palette.secondary.lerp(RgbaColor(1f, 1f, 1f), 0.7f),
                 alpha = fadeAlpha * 0.58f,
                 sizeScale = settings.renderQuality.sizeBoost,
+                fallHeight = 5.6f * vSpread,
             )
         }
     }

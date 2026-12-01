@@ -17,6 +17,8 @@ class TreeScene : SceneRenderer {
     private var cachedStyle: TreeStyle? = null
     private var cachedParticleScale: Float = -1f
     private var cachedSnowScale: Float = -1f
+    private var cachedHSpread: Float = -1f
+    private var cachedVSpread: Float = -1f
 
     private var treeBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var lightsBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
@@ -27,10 +29,13 @@ class TreeScene : SceneRenderer {
     private val modelMatrix = FloatArray(16)
     private val mvp = FloatArray(16)
 
-    private fun ensureGeometry(settings: WallpaperSettings) {
+    private fun ensureGeometry(ctx: RenderContext, settings: WallpaperSettings) {
         val style = settings.treeStyle
         val scale = settings.effectiveParticleScale()
         val snowScale = scale * settings.snowDensity.particleMultiplier
+        val hSpread = ctx.camera.horizontalSpreadFactor
+        val vSpread = ctx.camera.verticalSpreadFactor
+
         if (cachedStyle != style || cachedParticleScale != scale) {
             cachedStyle = style
             cachedParticleScale = scale
@@ -38,9 +43,18 @@ class TreeScene : SceneRenderer {
             lightsBatch = ParticleBatch.fromParticles(GeometryGenerators.generateTreeLights(style, scale))
             floorBatch = ParticleBatch.fromParticles(GeometryGenerators.generateTreeFloorSparkles(scale))
         }
-        if (cachedSnowScale != snowScale) {
+
+        if (cachedSnowScale != snowScale || cachedHSpread != hSpread || cachedVSpread != vSpread) {
             cachedSnowScale = snowScale
-            snowBatch = ParticleBatch.fromParticles(GeometryGenerators.generateAmbientSnow((380 * snowScale).toInt()))
+            cachedHSpread = hSpread
+            cachedVSpread = vSpread
+            snowBatch = ParticleBatch.fromParticles(
+                GeometryGenerators.generateAmbientSnow(
+                    count = (380 * snowScale * hSpread * vSpread).toInt(),
+                    spreadX = 5.6f * hSpread,
+                    baseY = -1.45f,
+                ),
+            )
         }
     }
 
@@ -52,7 +66,7 @@ class TreeScene : SceneRenderer {
         parallaxX: Float,
         fadeAlpha: Float,
     ) {
-        ensureGeometry(settings)
+        ensureGeometry(ctx, settings)
 
         // Volumetric spotlight backdrop
         ctx.drawSpotlightBackdrop(
@@ -94,7 +108,7 @@ class TreeScene : SceneRenderer {
         includeFloor: Boolean,
         includeSnow: Boolean,
     ) {
-        ensureGeometry(settings)
+        ensureGeometry(ctx, settings)
 
         val qualityBoost = settings.renderQuality.sizeBoost
         Matrix.setIdentityM(modelMatrix, 0)

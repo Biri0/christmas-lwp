@@ -230,6 +230,7 @@ class ShaderLibrary {
             uniform highp float uPhase;
             uniform float uAspectInv;
             uniform float uSizeScale;
+            uniform float uFallHeight;
 
             attribute vec4 aPosPhase;
             attribute vec4 aOffsetUv;
@@ -241,11 +242,12 @@ class ShaderLibrary {
                 float p1 = aPosPhase.w;
                 float p2 = aMixExtra.x;
                 float twinkle = 0.50 + 0.50 * abs(sin(uPhase * 3.1 + p1));
-                float fallCycle = max(0.0, 5.2 - mod(uPhase * 0.55 + p2, 6.4));
+                float cycle = max(uFallHeight + 1.2, 1.2);
+                float fallCycle = max(0.0, uFallHeight - mod(uPhase * 0.55 + p2 * cycle, cycle));
                 vec3 pos = aPosPhase.xyz;
                 pos.y += fallCycle;
                 pos.x += fallCycle * sin(uPhase * 1.4 + p1) * 0.055;
-                pos.z += fallCycle * cos(uPhase * 1.7 + p2) * 0.055;
+                pos.z += fallCycle * cos(uPhase * 1.7 + p2 * 6.2831853) * 0.055;
                 vec4 clipPos = uMvp * vec4(pos, 1.0);
                 float s = twinkle * uSizeScale;
                 vTex = aOffsetUv.zw;
@@ -320,20 +322,26 @@ class ShaderLibrary {
             uniform vec2 uLightPos;
             uniform float uBrightness;
             uniform float uSoftGlow;
+            uniform float uAspect;
             uniform highp float uPhase;
             varying vec2 vUv;
 
             void main() {
-                vec2 d = vUv - uLightPos;
+                float safeAspect = max(uAspect, 0.1);
+                float sx = sqrt(safeAspect);
+                vec2 aspectScale = vec2(sx, 1.0 / sx);
+                vec2 d = (vUv - uLightPos) * aspectScale;
                 float dist = length(d * vec2(1.0, 0.72));
                 float cone = exp(-dist * dist * (uSoftGlow > 0.5 ? 2.2 : 3.6));
                 float caustic = 1.0;
                 if (uSoftGlow > 0.5) {
-                    float wave1 = sin(vUv.x * 8.0 + uPhase * 0.7) * cos(vUv.y * 5.0 - uPhase * 0.5);
-                    float wave2 = sin((vUv.x + vUv.y) * 6.5 - uPhase * 0.9);
+                    vec2 cUv = (vUv - 0.5) * aspectScale + 0.5;
+                    float wave1 = sin(cUv.x * 8.0 + uPhase * 0.7) * cos(cUv.y * 5.0 - uPhase * 0.5);
+                    float wave2 = sin((cUv.x + cUv.y) * 6.5 - uPhase * 0.9);
                     caustic = 0.78 + 0.22 * (wave1 * 0.6 + wave2 * 0.4);
                 }
-                float floorGlow = exp(-pow((vUv.y - 0.10) * 4.5, 2.0)) * exp(-pow((vUv.x - 0.5) * 2.1, 2.0)) * 0.42;
+                float floorX = (vUv.x - 0.5) * 2.1 * max(safeAspect / 0.5625, 1.0);
+                float floorGlow = exp(-pow((vUv.y - 0.10) * 4.5, 2.0)) * exp(-pow(floorX, 2.0)) * 0.42;
                 vec3 rgb = uBgColor.rgb + uColor.rgb * (cone * caustic * 0.95 + floorGlow) * uBrightness;
                 gl_FragColor = vec4(rgb, 1.0);
             }
@@ -357,18 +365,23 @@ class ShaderLibrary {
             uniform vec4 uBgColor;
             uniform vec2 uLightPos;
             uniform float uBrightness;
+            uniform float uAspect;
             uniform highp float uPhase;
             varying vec2 vUv;
 
             void main() {
-                vec2 d = vUv - uLightPos;
+                float safeAspect = max(uAspect, 0.1);
+                float sx = sqrt(safeAspect);
+                vec2 aspectScale = vec2(sx, 1.0 / sx);
+                vec2 d = (vUv - uLightPos) * aspectScale;
                 float dist = length(d);
                 float angle = atan(d.y, d.x);
                 float uRay = fract(angle / 6.2831853 + uPhase * 0.015);
                 float raySample = texture2D(uSampler, vec2(uRay, clamp(dist * 0.85, 0.02, 0.98))).r;
                 float core = exp(-dist * dist * 16.0);
                 float halo = exp(-dist * 2.1) * (0.45 + 0.75 * raySample);
-                float floorGlow = exp(-pow((vUv.y - 0.10) * 4.5, 2.0)) * exp(-pow((vUv.x - 0.5) * 2.0, 2.0)) * 0.45;
+                float floorX = (vUv.x - 0.5) * 2.0 * max(safeAspect / 0.5625, 1.0);
+                float floorGlow = exp(-pow((vUv.y - 0.10) * 4.5, 2.0)) * exp(-pow(floorX, 2.0)) * 0.45;
                 vec3 rgb = uBgColor.rgb
                     + uColor.rgb * (halo * 0.95 + floorGlow) * uBrightness
                     + mix(uColor.rgb, vec3(1.0, 0.97, 0.88), 0.72) * core * 1.15 * uBrightness;
