@@ -9,6 +9,9 @@ import android.service.wallpaper.WallpaperService
 import android.util.Log
 import android.view.SurfaceHolder
 import it.rfmariano.lwp.christmas.model.WallpaperSettingsRepository
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 class ChristmasWallpaperService : WallpaperService() {
 
@@ -86,7 +89,8 @@ class ChristmasWallpaperService : WallpaperService() {
         private inner class RenderThread(
             private val holder: SurfaceHolder,
         ) : Thread("ChristmasLwpGL") {
-            private val lock = Object()
+            private val lock = ReentrantLock()
+            private val wakeCondition = lock.newCondition()
 
             @Volatile
             private var running = true
@@ -96,8 +100,8 @@ class ChristmasWallpaperService : WallpaperService() {
             private var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
 
             fun wakeUp() {
-                synchronized(lock) {
-                    lock.notifyAll()
+                lock.withLock {
+                    wakeCondition.signalAll()
                 }
             }
 
@@ -116,10 +120,10 @@ class ChristmasWallpaperService : WallpaperService() {
                     sizeDirty = true
                     while (running) {
                         if (!visible) {
-                            synchronized(lock) {
+                            lock.withLock {
                                 while (running && !visible) {
                                     try {
-                                        lock.wait()
+                                        wakeCondition.await()
                                     } catch (_: InterruptedException) {
                                         break
                                     }
@@ -140,11 +144,11 @@ class ChristmasWallpaperService : WallpaperService() {
                         val targetFps = repository.settings.value.fpsLimit.fps.coerceIn(15, 60)
                         val targetFrameNs = 1_000_000_000L / targetFps
                         val elapsedNs = System.nanoTime() - frameStartNs
-                        val sleepMs = (targetFrameNs - elapsedNs) / 1_000_000L
-                        if (sleepMs > 1L) {
-                            synchronized(lock) {
+                        val sleepNs = targetFrameNs - elapsedNs
+                        if (sleepNs > 1_000_000L) {
+                            lock.withLock {
                                 try {
-                                    lock.wait(sleepMs)
+                                    wakeCondition.await(sleepNs, TimeUnit.NANOSECONDS)
                                 } catch (_: InterruptedException) {
                                     // continue
                                 }

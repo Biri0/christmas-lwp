@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">Christmas Live Wallpaper</string>
+    <string name="wallpaper_label">Christmas 3D Live Wallpaper</string>
+    <string name="wallpaper_description">A sparkling 3D countdown to Christmas, New Year, Lunar New Year, and other celebrations.</string>
+    <string name="settings_title">Wallpaper Settings</string>
 </resources>
