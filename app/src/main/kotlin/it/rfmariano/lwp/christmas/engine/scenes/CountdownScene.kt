@@ -7,7 +7,6 @@ import it.rfmariano.lwp.christmas.engine.ParticleBatch
 import it.rfmariano.lwp.christmas.engine.RenderContext
 import it.rfmariano.lwp.christmas.engine.SceneRenderer
 import it.rfmariano.lwp.christmas.model.CountdownCalculator
-import it.rfmariano.lwp.christmas.model.DetailLevel
 import it.rfmariano.lwp.christmas.model.ResolvedScenePalette
 import it.rfmariano.lwp.christmas.model.RgbaColor
 import it.rfmariano.lwp.christmas.model.WallpaperSettings
@@ -17,7 +16,8 @@ import kotlin.math.sin
 class CountdownScene : SceneRenderer {
     private var lastDaysStr: String = ""
     private var lastHmsStr: String = ""
-    private var lastDetail: DetailLevel? = null
+    private var cachedParticleScale: Float = -1f
+    private var cachedSnowScale: Float = -1f
 
     private var daysBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var hmsBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
@@ -25,18 +25,28 @@ class CountdownScene : SceneRenderer {
 
     private val santaBatch: ParticleBatch =
         ParticleBatch.fromMorphParticles(GeometryGenerators.generateSantaReindeerParticles())
-    private val trailBatch: ParticleBatch =
-        ParticleBatch.fromParticles(GeometryGenerators.generateTrailParticles(180))
+    private var trailBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
 
     private val modelMatrix = FloatArray(16)
     private val mvp = FloatArray(16)
 
-    private fun ensureSnow(detail: DetailLevel) {
-        if (lastDetail == detail) return
-        lastDetail = detail
-        snowBatch = ParticleBatch.fromParticles(
-            GeometryGenerators.generateAmbientSnow((320 * detail.scale).toInt()),
-        )
+    private fun ensureGeometry(settings: WallpaperSettings) {
+        val particleScale = settings.effectiveParticleScale()
+        val snowScale = particleScale * settings.snowDensity.particleMultiplier
+        if (cachedParticleScale != particleScale) {
+            cachedParticleScale = particleScale
+            lastDaysStr = ""
+            lastHmsStr = ""
+            trailBatch = ParticleBatch.fromParticles(
+                GeometryGenerators.generateTrailParticles((180 * particleScale).toInt()),
+            )
+        }
+        if (cachedSnowScale != snowScale) {
+            cachedSnowScale = snowScale
+            snowBatch = ParticleBatch.fromParticles(
+                GeometryGenerators.generateAmbientSnow((320 * snowScale).toInt()),
+            )
+        }
     }
 
     override fun render(
@@ -47,7 +57,7 @@ class CountdownScene : SceneRenderer {
         parallaxX: Float,
         fadeAlpha: Float,
     ) {
-        ensureSnow(settings.detailLevel)
+        ensureGeometry(settings)
 
         ctx.drawSpotlightBackdrop(
             settings = settings,
@@ -74,7 +84,7 @@ class CountdownScene : SceneRenderer {
 
         val daysStr = state.days.toString()
         val hmsStr = if (settings.daysOnly || state.isCelebrationDay) "" else state.formattedHms()
-        val density = settings.detailLevel.scale
+        val density = settings.effectiveParticleScale()
 
         if (daysStr != lastDaysStr) {
             lastDaysStr = daysStr

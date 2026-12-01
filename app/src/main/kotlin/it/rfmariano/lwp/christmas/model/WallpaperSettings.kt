@@ -281,8 +281,12 @@ data class WallpaperSettings(
     val graphicsPreset: GraphicsPreset = GraphicsPreset.HIGH,
     val fpsLimit: FpsLimit = FpsLimit.HIGH_60,
     val detailLevel: DetailLevel = DetailLevel.HIGH,
+    val particleDensity: Float = 1.0f, // 0.25f .. 2.0f
     val renderQuality: RenderQuality = RenderQuality.HIGHER,
 ) {
+    fun effectiveParticleScale(): Float =
+        (detailLevel.scale * particleDensity).coerceIn(0.15f, 3.0f)
+
     fun orderedEnabledScenes(): List<SceneType> {
         val list = SceneType.entries.filter { it in enabledScenes }
         return list.ifEmpty { listOf(SceneType.CHRISTMAS_TREE) }

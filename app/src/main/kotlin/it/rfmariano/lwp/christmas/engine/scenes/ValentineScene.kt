@@ -5,14 +5,14 @@ import it.rfmariano.lwp.christmas.engine.GeometryGenerators
 import it.rfmariano.lwp.christmas.engine.ParticleBatch
 import it.rfmariano.lwp.christmas.engine.RenderContext
 import it.rfmariano.lwp.christmas.engine.SceneRenderer
-import it.rfmariano.lwp.christmas.model.DetailLevel
 import it.rfmariano.lwp.christmas.model.ResolvedScenePalette
 import it.rfmariano.lwp.christmas.model.RgbaColor
 import it.rfmariano.lwp.christmas.model.WallpaperSettings
 import kotlin.math.sin
 
 class ValentineScene : SceneRenderer {
-    private var cachedDetail: DetailLevel? = null
+    private var cachedParticleScale: Float = -1f
+    private var cachedSnowScale: Float = -1f
     private var heartBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var snowBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
 
@@ -27,13 +27,18 @@ class ValentineScene : SceneRenderer {
         parallaxX: Float,
         fadeAlpha: Float,
     ) {
-        if (cachedDetail != settings.detailLevel) {
-            cachedDetail = settings.detailLevel
+        val particleScale = settings.effectiveParticleScale()
+        val snowScale = particleScale * settings.snowDensity.particleMultiplier
+        if (cachedParticleScale != particleScale) {
+            cachedParticleScale = particleScale
             heartBatch = ParticleBatch.fromParticles(
-                GeometryGenerators.generateValentineHeart(settings.detailLevel.scale),
+                GeometryGenerators.generateValentineHeart(particleScale),
             )
+        }
+        if (cachedSnowScale != snowScale) {
+            cachedSnowScale = snowScale
             snowBatch = ParticleBatch.fromParticles(
-                GeometryGenerators.generateAmbientSnow((280 * settings.detailLevel.scale).toInt()),
+                GeometryGenerators.generateAmbientSnow((280 * snowScale).toInt()),
             )
         }
 

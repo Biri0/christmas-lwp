@@ -657,7 +657,7 @@ fun SettingsScreen(
                     ExpressiveSectionCard(
                         icon = Icons.Rounded.Speed,
                         title = "Performance & General",
-                        subtitle = "Scene switch interval, frame rate, detail level, and reset",
+                        subtitle = "Scene switch interval, frame rate, particle density, and reset",
                     ) {
                         SubSectionLabel("Scene Switch Speed")
                         ConnectedToggleGroup(
@@ -707,6 +707,20 @@ fun SettingsScreen(
                         )
 
                         Spacer(Modifier.height(14.dp))
+                        ExpressiveSliderRow(
+                            label = "Particle Density",
+                            valueText = "${(settings.particleDensity * 100).roundToInt()}%",
+                            value = settings.particleDensity,
+                            valueRange = WallpaperSettingsRepository.MIN_PARTICLE_DENSITY..WallpaperSettingsRepository.MAX_PARTICLE_DENSITY,
+                            onValueChange = { v ->
+                                val quantized = (v * 20f).roundToInt() / 20f
+                                if (quantized != settings.particleDensity) {
+                                    repository.update { it.copy(particleDensity = quantized) }
+                                }
+                            },
+                        )
+
+                        Spacer(Modifier.height(10.dp))
                         SubSectionLabel("Rendering Quality")
                         ConnectedToggleGroup(
                             options = RenderQuality.entries,

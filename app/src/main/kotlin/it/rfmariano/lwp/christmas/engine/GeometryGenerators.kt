@@ -17,7 +17,7 @@ object GeometryGenerators {
 
     fun generateTreeParticles(style: TreeStyle, detailScale: Float): List<ParticleSpec> {
         val rng = Random(420711)
-        val baseCount = (2200 * detailScale).toInt().coerceIn(700, 4200)
+        val baseCount = (2200 * detailScale).toInt().coerceIn(250, 9000)
         val out = ArrayList<ParticleSpec>(baseCount + 128)
         val height = 3.1f
         val baseY = -1.35f
@@ -134,7 +134,7 @@ object GeometryGenerators {
 
     fun generateTreeLights(style: TreeStyle, detailScale: Float): List<ParticleSpec> {
         val rng = Random(918273)
-        val count = (120 * detailScale).toInt().coerceIn(50, 220)
+        val count = (120 * detailScale).toInt().coerceIn(24, 520)
         val out = ArrayList<ParticleSpec>(count)
         val height = 2.95f
         val baseY = -1.30f
@@ -184,7 +184,7 @@ object GeometryGenerators {
 
     fun generateTreeFloorSparkles(detailScale: Float): List<ParticleSpec> {
         val rng = Random(771122)
-        val count = (320 * detailScale).toInt().coerceIn(100, 600)
+        val count = (320 * detailScale).toInt().coerceIn(40, 1400)
         val out = ArrayList<ParticleSpec>(count)
         for (i in 0 until count) {
             val angle = rng.nextFloat() * 2f * PI.toFloat()
@@ -205,7 +205,7 @@ object GeometryGenerators {
 
     fun generateAmbientSnow(count: Int): List<ParticleSpec> {
         val rng = Random(101010)
-        val safeCount = count.coerceIn(0, 2500)
+        val safeCount = count.coerceIn(0, 5000)
         return List(safeCount) {
             ParticleSpec(
                 x = (rng.nextFloat() - 0.5f) * 5.6f,
@@ -220,7 +220,7 @@ object GeometryGenerators {
 
     fun generateSuperSnowLayer(count: Int, minSize: Float, maxSize: Float, spread: Float, seed: Int): List<ParticleSpec> {
         val rng = Random(seed)
-        val safeCount = count.coerceIn(0, 3500)
+        val safeCount = count.coerceIn(0, 6000)
         return List(safeCount) {
             ParticleSpec(
                 x = (rng.nextFloat() - 0.5f) * spread,
@@ -235,7 +235,7 @@ object GeometryGenerators {
 
     fun generateFireworkShell(sparks: Int, seed: Int): List<ParticleSpec> {
         val rng = Random(seed)
-        val count = sparks.coerceIn(40, 480)
+        val count = sparks.coerceIn(24, 520)
         val out = ArrayList<ParticleSpec>(count * 3)
         for (i in 0 until count) {
             // Uniform sphere distribution
@@ -300,7 +300,7 @@ object GeometryGenerators {
 
     fun generateValentineHeart(detailScale: Float): List<ParticleSpec> {
         val rng = Random(14022026)
-        val count = (1400 * detailScale).toInt().coerceIn(500, 2600)
+        val count = (1400 * detailScale).toInt().coerceIn(180, 6000)
         val out = ArrayList<ParticleSpec>(count)
         for (i in 0 until count) {
             val t = (i.toFloat() / count) * 2f * PI.toFloat()
@@ -402,13 +402,14 @@ object GeometryGenerators {
 
     fun generateTrailParticles(count: Int = 180): List<ParticleSpec> {
         val rng = Random(888777)
-        return List(count) { i ->
+        val safeCount = count.coerceIn(24, 600)
+        return List(safeCount) { i ->
             ParticleSpec(
                 x = (rng.nextFloat() - 0.5f) * 0.24f,
                 y = (rng.nextFloat() - 0.5f) * 0.30f,
                 z = rng.nextFloat() * 6.283f, // twinkle offset
                 size = 0.035f + rng.nextFloat() * 0.055f,
-                phaseOffset = i.toFloat() / count, // normalized trail progress
+                phaseOffset = i.toFloat() / safeCount, // normalized trail progress
                 colorMix = rng.nextFloat(),
             )
         }
@@ -451,7 +452,7 @@ object GeometryGenerators {
                     val (ax, ay) = stroke[s]
                     val (bx, by) = stroke[s + 1]
                     val segLen = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay))
-                    val steps = (segLen * 16f * density).toInt().coerceIn(3, 28)
+                    val steps = (segLen * 16f * density).toInt().coerceIn(2, 56)
                     for (k in 0..steps) {
                         val t = k.toFloat() / steps
                         val px = cx + (ax + (bx - ax) * t - 0.5f) * w

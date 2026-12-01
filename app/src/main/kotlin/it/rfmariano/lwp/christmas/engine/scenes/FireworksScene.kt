@@ -7,7 +7,6 @@ import it.rfmariano.lwp.christmas.engine.ParticleBatch
 import it.rfmariano.lwp.christmas.engine.RenderContext
 import it.rfmariano.lwp.christmas.engine.SceneRenderer
 import it.rfmariano.lwp.christmas.model.ColorPalette
-import it.rfmariano.lwp.christmas.model.DetailLevel
 import it.rfmariano.lwp.christmas.model.ResolvedScenePalette
 import it.rfmariano.lwp.christmas.model.RgbaColor
 import it.rfmariano.lwp.christmas.model.SkyColor
@@ -16,7 +15,7 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 class FireworksScene : SceneRenderer {
-    private var cachedDetail: DetailLevel? = null
+    private var cachedParticleScale: Float = -1f
     private var shellBatches: List<ParticleBatch> = emptyList()
     private var starfieldBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
 
@@ -42,16 +41,16 @@ class FireworksScene : SceneRenderer {
         ShellConfig(3.3f, 4.5f, -0.10f, 0.52f, -1.7f, 1.55f, 0.72f), // Violet
     )
 
-    private fun ensureGeometry(detail: DetailLevel) {
-        if (cachedDetail == detail) return
-        cachedDetail = detail
-        val sparks = (110 * detail.scale).toInt().coerceIn(55, 190)
+    private fun ensureGeometry(particleScale: Float) {
+        if (cachedParticleScale == particleScale) return
+        cachedParticleScale = particleScale
+        val sparks = (110 * particleScale).toInt().coerceIn(28, 420)
         shellBatches = List(shells.size) { idx ->
             ParticleBatch.fromParticles(GeometryGenerators.generateFireworkShell(sparks, seed = 6000 + idx * 97))
         }
         starfieldBatch = ParticleBatch.fromParticles(
             GeometryGenerators.generateSuperSnowLayer(
-                count = (220 * detail.scale).toInt().coerceIn(80, 380),
+                count = (220 * particleScale).toInt().coerceIn(40, 1200),
                 minSize = 0.022f,
                 maxSize = 0.075f,
                 spread = 7.5f,
@@ -68,7 +67,8 @@ class FireworksScene : SceneRenderer {
         parallaxX: Float,
         fadeAlpha: Float,
     ) {
-        ensureGeometry(settings.detailLevel)
+        val particleScale = settings.effectiveParticleScale()
+        ensureGeometry(particleScale)
         ctx.drawSkyBackdrop(SkyColor.NIGHT, fadeAlpha)
 
         ctx.camera.applySwayCamera(
@@ -94,7 +94,7 @@ class FireworksScene : SceneRenderer {
 
         renderBurstShells(
             ctx = ctx,
-            detail = settings.detailLevel,
+            particleScale = particleScale,
             quality = settings.renderQuality.sizeBoost,
             timeSeconds = timeSeconds,
             alpha = fadeAlpha,
@@ -105,7 +105,7 @@ class FireworksScene : SceneRenderer {
 
     fun renderBurstShells(
         ctx: RenderContext,
-        detail: DetailLevel,
+        particleScale: Float,
         quality: Float,
         timeSeconds: Float,
         alpha: Float,
@@ -113,7 +113,7 @@ class FireworksScene : SceneRenderer {
         scaleMult: Float = 1f,
         maxShells: Int = shells.size,
     ) {
-        ensureGeometry(detail)
+        ensureGeometry(particleScale)
         ctx.enableAdditiveBlending()
         val prog = ctx.shaders.fireworks
         prog.use()

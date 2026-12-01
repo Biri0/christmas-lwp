@@ -5,28 +5,24 @@ import it.rfmariano.lwp.christmas.engine.GeometryGenerators
 import it.rfmariano.lwp.christmas.engine.ParticleBatch
 import it.rfmariano.lwp.christmas.engine.RenderContext
 import it.rfmariano.lwp.christmas.engine.SceneRenderer
-import it.rfmariano.lwp.christmas.model.DetailLevel
 import it.rfmariano.lwp.christmas.model.ResolvedScenePalette
 import it.rfmariano.lwp.christmas.model.RgbaColor
 import it.rfmariano.lwp.christmas.model.SkyColor
-import it.rfmariano.lwp.christmas.model.SnowDensity
 import it.rfmariano.lwp.christmas.model.WallpaperSettings
 import kotlin.math.sin
 
 class SnowScene : SceneRenderer {
-    private var cachedDensity: SnowDensity? = null
-    private var cachedDetail: DetailLevel? = null
+    private var cachedSnowScale: Float = -1f
 
     private var farFlakes: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var midFlakes: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var bokehFlakes: ParticleBatch = ParticleBatch.fromParticles(emptyList())
 
-    private fun ensureGeometry(density: SnowDensity, detail: DetailLevel) {
-        if (cachedDensity == density && cachedDetail == detail) return
-        cachedDensity = density
-        cachedDetail = detail
+    private fun ensureGeometry(settings: WallpaperSettings) {
+        val mult = settings.snowDensity.particleMultiplier * settings.effectiveParticleScale()
+        if (cachedSnowScale == mult) return
+        cachedSnowScale = mult
 
-        val mult = density.particleMultiplier * detail.scale
         if (mult <= 0f) {
             farFlakes = ParticleBatch.fromParticles(emptyList())
             midFlakes = ParticleBatch.fromParticles(emptyList())
@@ -36,7 +32,7 @@ class SnowScene : SceneRenderer {
 
         farFlakes = ParticleBatch.fromParticles(
             GeometryGenerators.generateSuperSnowLayer(
-                count = (720 * mult).toInt().coerceIn(80, 1800),
+                count = (720 * mult).toInt().coerceIn(40, 4200),
                 minSize = 0.018f,
                 maxSize = 0.040f,
                 spread = 7.5f,
@@ -45,7 +41,7 @@ class SnowScene : SceneRenderer {
         )
         midFlakes = ParticleBatch.fromParticles(
             GeometryGenerators.generateSuperSnowLayer(
-                count = (340 * mult).toInt().coerceIn(40, 900),
+                count = (340 * mult).toInt().coerceIn(20, 2200),
                 minSize = 0.045f,
                 maxSize = 0.095f,
                 spread = 5.4f,
@@ -54,7 +50,7 @@ class SnowScene : SceneRenderer {
         )
         bokehFlakes = ParticleBatch.fromParticles(
             GeometryGenerators.generateSuperSnowLayer(
-                count = (36 * mult).toInt().coerceIn(6, 120),
+                count = (36 * mult).toInt().coerceIn(4, 240),
                 minSize = 0.16f,
                 maxSize = 0.34f,
                 spread = 3.6f,
@@ -71,7 +67,7 @@ class SnowScene : SceneRenderer {
         parallaxX: Float,
         fadeAlpha: Float,
     ) {
-        ensureGeometry(settings.snowDensity, settings.detailLevel)
+        ensureGeometry(settings)
 
         // Custom sky gradient backdrop (Day / Night / Black / White)
         ctx.drawSkyBackdrop(settings.skyColor, fadeAlpha)

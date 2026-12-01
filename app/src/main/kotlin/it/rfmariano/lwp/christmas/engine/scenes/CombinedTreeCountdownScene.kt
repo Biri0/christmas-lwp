@@ -16,6 +16,7 @@ class CombinedTreeCountdownScene(
 ) : SceneRenderer {
     private var lastDaysStr: String = ""
     private var lastHmsStr: String = ""
+    private var cachedParticleScale: Float = -1f
     private var daysBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var hmsBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
 
@@ -68,7 +69,13 @@ class CombinedTreeCountdownScene(
         )
         val daysStr = state.days.toString()
         val hmsStr = if (settings.daysOnly || state.isCelebrationDay) "" else state.formattedHms()
-        val density = settings.detailLevel.scale
+        val density = settings.effectiveParticleScale()
+
+        if (cachedParticleScale != density) {
+            cachedParticleScale = density
+            lastDaysStr = ""
+            lastHmsStr = ""
+        }
 
         if (daysStr != lastDaysStr) {
             lastDaysStr = daysStr

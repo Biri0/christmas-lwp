@@ -6,7 +6,6 @@ import it.rfmariano.lwp.christmas.engine.ParticleBatch
 import it.rfmariano.lwp.christmas.engine.RenderContext
 import it.rfmariano.lwp.christmas.engine.SceneRenderer
 import it.rfmariano.lwp.christmas.model.ColorPalette
-import it.rfmariano.lwp.christmas.model.DetailLevel
 import it.rfmariano.lwp.christmas.model.ResolvedScenePalette
 import it.rfmariano.lwp.christmas.model.RgbaColor
 import it.rfmariano.lwp.christmas.model.TreeStyle
@@ -16,7 +15,8 @@ import kotlin.math.sin
 
 class TreeScene : SceneRenderer {
     private var cachedStyle: TreeStyle? = null
-    private var cachedDetail: DetailLevel? = null
+    private var cachedParticleScale: Float = -1f
+    private var cachedSnowScale: Float = -1f
 
     private var treeBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var lightsBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
@@ -27,15 +27,21 @@ class TreeScene : SceneRenderer {
     private val modelMatrix = FloatArray(16)
     private val mvp = FloatArray(16)
 
-    private fun ensureGeometry(style: TreeStyle, detail: DetailLevel) {
-        if (cachedStyle == style && cachedDetail == detail) return
-        cachedStyle = style
-        cachedDetail = detail
-        val scale = detail.scale
-        treeBatch = ParticleBatch.fromParticles(GeometryGenerators.generateTreeParticles(style, scale))
-        lightsBatch = ParticleBatch.fromParticles(GeometryGenerators.generateTreeLights(style, scale))
-        floorBatch = ParticleBatch.fromParticles(GeometryGenerators.generateTreeFloorSparkles(scale))
-        snowBatch = ParticleBatch.fromParticles(GeometryGenerators.generateAmbientSnow((380 * scale).toInt()))
+    private fun ensureGeometry(settings: WallpaperSettings) {
+        val style = settings.treeStyle
+        val scale = settings.effectiveParticleScale()
+        val snowScale = scale * settings.snowDensity.particleMultiplier
+        if (cachedStyle != style || cachedParticleScale != scale) {
+            cachedStyle = style
+            cachedParticleScale = scale
+            treeBatch = ParticleBatch.fromParticles(GeometryGenerators.generateTreeParticles(style, scale))
+            lightsBatch = ParticleBatch.fromParticles(GeometryGenerators.generateTreeLights(style, scale))
+            floorBatch = ParticleBatch.fromParticles(GeometryGenerators.generateTreeFloorSparkles(scale))
+        }
+        if (cachedSnowScale != snowScale) {
+            cachedSnowScale = snowScale
+            snowBatch = ParticleBatch.fromParticles(GeometryGenerators.generateAmbientSnow((380 * snowScale).toInt()))
+        }
     }
 
     override fun render(
@@ -46,7 +52,7 @@ class TreeScene : SceneRenderer {
         parallaxX: Float,
         fadeAlpha: Float,
     ) {
-        ensureGeometry(settings.treeStyle, settings.detailLevel)
+        ensureGeometry(settings)
 
         // Volumetric spotlight backdrop
         ctx.drawSpotlightBackdrop(
@@ -88,7 +94,7 @@ class TreeScene : SceneRenderer {
         includeFloor: Boolean,
         includeSnow: Boolean,
     ) {
-        ensureGeometry(settings.treeStyle, settings.detailLevel)
+        ensureGeometry(settings)
 
         val qualityBoost = settings.renderQuality.sizeBoost
         Matrix.setIdentityM(modelMatrix, 0)

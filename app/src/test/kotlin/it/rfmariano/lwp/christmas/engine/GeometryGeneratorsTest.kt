@@ -1,6 +1,8 @@
 package it.rfmariano.lwp.christmas.engine
 
+import it.rfmariano.lwp.christmas.model.DetailLevel
 import it.rfmariano.lwp.christmas.model.TreeStyle
+import it.rfmariano.lwp.christmas.model.WallpaperSettings
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,5 +46,27 @@ class GeometryGeneratorsTest {
         assertTrue(lantern.vertices.isNotEmpty())
         assertTrue(lantern.indices.isNotEmpty())
         assertTrue(lantern.vertices.all { it.isFinite() })
+    }
+
+    @Test
+    fun particleDensityScalesParticleCountsMonotonically() {
+        val sparseSettings = WallpaperSettings(detailLevel = DetailLevel.HIGH, particleDensity = 0.25f)
+        val defaultSettings = WallpaperSettings(detailLevel = DetailLevel.HIGH, particleDensity = 1.0f)
+        val denseSettings = WallpaperSettings(detailLevel = DetailLevel.HIGH, particleDensity = 2.0f)
+
+        val sparseTree = GeometryGenerators.generateTreeParticles(TreeStyle.CIRCULAR_SPIRAL, sparseSettings.effectiveParticleScale())
+        val defaultTree = GeometryGenerators.generateTreeParticles(TreeStyle.CIRCULAR_SPIRAL, defaultSettings.effectiveParticleScale())
+        val denseTree = GeometryGenerators.generateTreeParticles(TreeStyle.CIRCULAR_SPIRAL, denseSettings.effectiveParticleScale())
+
+        assertTrue(sparseTree.size < defaultTree.size)
+        assertTrue(defaultTree.size < denseTree.size)
+
+        val sparseHeart = GeometryGenerators.generateValentineHeart(sparseSettings.effectiveParticleScale())
+        val denseHeart = GeometryGenerators.generateValentineHeart(denseSettings.effectiveParticleScale())
+        assertTrue(sparseHeart.size < denseHeart.size)
+
+        val sparseText = GeometryGenerators.generateParticleString("25", scale = 1.0f, density = sparseSettings.effectiveParticleScale())
+        val denseText = GeometryGenerators.generateParticleString("25", scale = 1.0f, density = denseSettings.effectiveParticleScale())
+        assertTrue(sparseText.size < denseText.size)
     }
 }

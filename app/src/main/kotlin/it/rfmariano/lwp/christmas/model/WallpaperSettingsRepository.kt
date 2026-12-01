@@ -81,6 +81,7 @@ class WallpaperSettingsRepository private constructor(context: Context) {
             graphicsPreset = GraphicsPreset.fromCode(prefs.getInt(KEY_GRAPHICS_PRESET, defaults.graphicsPreset.code)),
             fpsLimit = FpsLimit.fromFps(prefs.getInt(KEY_FPS_LIMIT, defaults.fpsLimit.fps)),
             detailLevel = DetailLevel.fromCode(prefs.getInt(KEY_DETAIL_LEVEL, defaults.detailLevel.code)),
+            particleDensity = prefs.getFloat(KEY_PARTICLE_DENSITY, defaults.particleDensity).coerceIn(MIN_PARTICLE_DENSITY, MAX_PARTICLE_DENSITY),
             renderQuality = RenderQuality.fromCode(prefs.getInt(KEY_RENDER_QUALITY, defaults.renderQuality.code)),
         )
     }
@@ -115,11 +116,15 @@ class WallpaperSettingsRepository private constructor(context: Context) {
             .putInt(KEY_GRAPHICS_PRESET, s.graphicsPreset.code)
             .putInt(KEY_FPS_LIMIT, s.fpsLimit.fps)
             .putInt(KEY_DETAIL_LEVEL, s.detailLevel.code)
+            .putFloat(KEY_PARTICLE_DENSITY, s.particleDensity.coerceIn(MIN_PARTICLE_DENSITY, MAX_PARTICLE_DENSITY))
             .putInt(KEY_RENDER_QUALITY, s.renderQuality.code)
             .apply()
     }
 
     companion object {
+        const val MIN_PARTICLE_DENSITY = 0.25f
+        const val MAX_PARTICLE_DENSITY = 2.0f
+
         private const val PREFS_NAME = "christmas_lwp_prefs"
         private const val KEY_ENABLED_SCENES = "enabled_scenes"
         private const val KEY_SCENE_COLOR = "scene_color"
@@ -149,6 +154,7 @@ class WallpaperSettingsRepository private constructor(context: Context) {
         private const val KEY_GRAPHICS_PRESET = "graphics_preset"
         private const val KEY_FPS_LIMIT = "fps_limit"
         private const val KEY_DETAIL_LEVEL = "detail_level"
+        private const val KEY_PARTICLE_DENSITY = "particle_density"
         private const val KEY_RENDER_QUALITY = "render_quality"
 
         @Volatile

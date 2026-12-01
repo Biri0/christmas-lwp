@@ -5,7 +5,6 @@ import it.rfmariano.lwp.christmas.engine.ParticleBatch
 import it.rfmariano.lwp.christmas.engine.RenderContext
 import it.rfmariano.lwp.christmas.engine.SceneRenderer
 import it.rfmariano.lwp.christmas.model.CountdownCalculator
-import it.rfmariano.lwp.christmas.model.DetailLevel
 import it.rfmariano.lwp.christmas.model.ResolvedScenePalette
 import it.rfmariano.lwp.christmas.model.RgbaColor
 import it.rfmariano.lwp.christmas.model.WallpaperSettings
@@ -15,7 +14,8 @@ class HappyNewYearScene(
     private val fireworksScene: FireworksScene,
 ) : SceneRenderer {
     private var cachedYear: Int = -1
-    private var cachedDetail: DetailLevel? = null
+    private var cachedParticleScale: Float = -1f
+    private var cachedSnowScale: Float = -1f
     private var yearBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var snowBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
 
@@ -28,19 +28,24 @@ class HappyNewYearScene(
         fadeAlpha: Float,
     ) {
         val displayYear = CountdownCalculator.happyNewYearDisplayYear()
-        if (displayYear != cachedYear || settings.detailLevel != cachedDetail) {
+        val particleScale = settings.effectiveParticleScale()
+        val snowScale = particleScale * settings.snowDensity.particleMultiplier
+        if (displayYear != cachedYear || particleScale != cachedParticleScale) {
             cachedYear = displayYear
-            cachedDetail = settings.detailLevel
+            cachedParticleScale = particleScale
             yearBatch = ParticleBatch.fromParticles(
                 GeometryGenerators.generateParticleString(
                     text = displayYear.toString(),
                     scale = 0.78f,
                     centerY = -0.35f,
-                    density = settings.detailLevel.scale,
+                    density = particleScale,
                 ),
             )
+        }
+        if (snowScale != cachedSnowScale) {
+            cachedSnowScale = snowScale
             snowBatch = ParticleBatch.fromParticles(
-                GeometryGenerators.generateAmbientSnow((280 * settings.detailLevel.scale).toInt()),
+                GeometryGenerators.generateAmbientSnow((280 * snowScale).toInt()),
             )
         }
 
@@ -64,7 +69,7 @@ class HappyNewYearScene(
         // Celebratory fireworks bursting behind the year
         fireworksScene.renderBurstShells(
             ctx = ctx,
-            detail = settings.detailLevel,
+            particleScale = particleScale,
             quality = settings.renderQuality.sizeBoost,
             timeSeconds = timeSeconds,
             alpha = fadeAlpha * 0.85f,

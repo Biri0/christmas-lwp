@@ -8,7 +8,6 @@ import it.rfmariano.lwp.christmas.engine.ParticleSpec
 import it.rfmariano.lwp.christmas.engine.RenderContext
 import it.rfmariano.lwp.christmas.engine.SceneRenderer
 import it.rfmariano.lwp.christmas.engine.SimpleMesh
-import it.rfmariano.lwp.christmas.model.DetailLevel
 import it.rfmariano.lwp.christmas.model.ResolvedScenePalette
 import it.rfmariano.lwp.christmas.model.RgbaColor
 import it.rfmariano.lwp.christmas.model.WallpaperSettings
@@ -21,7 +20,7 @@ class SkyLanternsScene(
     private val lanternMesh: SimpleMesh
     private val flameGlowBatch: ParticleBatch
     private var embersBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
-    private var cachedDetail: DetailLevel? = null
+    private var cachedParticleScale: Float = -1f
 
     private val modelMatrix = FloatArray(16)
     private val mvp = FloatArray(16)
@@ -64,10 +63,11 @@ class SkyLanternsScene(
         parallaxX: Float,
         fadeAlpha: Float,
     ) {
-        if (cachedDetail != settings.detailLevel) {
-            cachedDetail = settings.detailLevel
+        val particleScale = settings.effectiveParticleScale()
+        if (cachedParticleScale != particleScale) {
+            cachedParticleScale = particleScale
             embersBatch = ParticleBatch.fromParticles(
-                GeometryGenerators.generateAmbientSnow((220 * settings.detailLevel.scale).toInt()),
+                GeometryGenerators.generateAmbientSnow((220 * particleScale).toInt()),
             )
         }
 
@@ -98,7 +98,7 @@ class SkyLanternsScene(
         // Subtle celebratory fireworks high in the background
         fireworksScene.renderBurstShells(
             ctx = ctx,
-            detail = settings.detailLevel,
+            particleScale = particleScale,
             quality = settings.renderQuality.sizeBoost,
             timeSeconds = timeSeconds * 0.85f,
             alpha = fadeAlpha * 0.60f,

@@ -5,7 +5,6 @@ import it.rfmariano.lwp.christmas.engine.GeometryGenerators
 import it.rfmariano.lwp.christmas.engine.ParticleBatch
 import it.rfmariano.lwp.christmas.engine.RenderContext
 import it.rfmariano.lwp.christmas.engine.SceneRenderer
-import it.rfmariano.lwp.christmas.model.DetailLevel
 import it.rfmariano.lwp.christmas.model.ResolvedScenePalette
 import it.rfmariano.lwp.christmas.model.RgbaColor
 import it.rfmariano.lwp.christmas.model.WallpaperSettings
@@ -16,7 +15,9 @@ import kotlin.math.sin
 class ClockScene : SceneRenderer {
     private var lastTimeText: String = ""
     private var lastDateText: String = ""
-    private var lastDetail: DetailLevel? = null
+    private var lastShowDate: Boolean? = null
+    private var cachedParticleScale: Float = -1f
+    private var cachedSnowScale: Float = -1f
 
     private var timeBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
     private var dateBatch: ParticleBatch = ParticleBatch.fromParticles(emptyList())
@@ -34,13 +35,19 @@ class ClockScene : SceneRenderer {
         parallaxX: Float,
         fadeAlpha: Float,
     ) {
-        if (lastDetail != settings.detailLevel) {
-            lastDetail = settings.detailLevel
-            snowBatch = ParticleBatch.fromParticles(
-                GeometryGenerators.generateAmbientSnow((300 * settings.detailLevel.scale).toInt()),
-            )
+        val density = settings.effectiveParticleScale()
+        val snowScale = density * settings.snowDensity.particleMultiplier
+        if (cachedParticleScale != density || lastShowDate != settings.showDateOnClock) {
+            cachedParticleScale = density
+            lastShowDate = settings.showDateOnClock
             lastTimeText = ""
             lastDateText = ""
+        }
+        if (cachedSnowScale != snowScale) {
+            cachedSnowScale = snowScale
+            snowBatch = ParticleBatch.fromParticles(
+                GeometryGenerators.generateAmbientSnow((300 * snowScale).toInt()),
+            )
         }
 
         ctx.drawSpotlightBackdrop(
@@ -64,7 +71,6 @@ class ClockScene : SceneRenderer {
         val is24h = DateFormat.is24HourFormat(ctx.appContext)
         val timeText = now.format(if (is24h) fmt24 else fmt12)
         val dateText = if (settings.showDateOnClock) now.format(fmtDate) else ""
-        val density = settings.detailLevel.scale
 
         if (timeText != lastTimeText) {
             lastTimeText = timeText
